@@ -1,4 +1,4 @@
-import { shallowRef } from 'vue'
+import { nextTick, shallowRef } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useMermaidViewport } from '../useMermaidViewport'
 
@@ -8,7 +8,7 @@ vi.mock('../../lib/viewportAnchor', () => ({
 
 afterEach(() => vi.unstubAllGlobals())
 
-function setup() {
+function setup({ delayedViewport = false } = {}) {
   const element = Object.assign(new EventTarget(), {
     clientWidth: 300,
     scrollWidth: 900,
@@ -36,15 +36,105 @@ function setup() {
       disconnect = disconnect
     }
   )
+  const viewportElementRef = shallowRef<HTMLElement | null>(
+    delayedViewport ? null : (element as unknown as HTMLElement)
+  )
   const viewport = useMermaidViewport({
     root: shallowRef(root as unknown as HTMLElement),
-    viewport: shallowRef(element as unknown as HTMLElement)
+    viewport: viewportElementRef
   })
   viewport.start()
-  return { viewport, element, root, windowEvents, resize: () => resize(), disconnect }
+  return {
+    viewport,
+    element,
+    viewportElementRef,
+    root,
+    windowEvents,
+    resize: () => resize(),
+    disconnect
+  }
 }
 
 describe('Mermaid viewport lifecycle', () => {
+  it('accepts manual scrolling when the viewport appears after the SVG renders', async () => {
+    const { viewport, element, viewportElementRef } = setup({ delayedViewport: true })
+    viewportElementRef.value = element as unknown as HTMLElement
+    await nextTick()
+    await viewport.syncLayout()
+
+    element.dispatchEvent(new Event('wheel'))
+    element.scrollLeft = 20
+    viewport.onScroll()
+    expect(viewport.userScrolledViewport.value).toBe(true)
+    await viewport.syncLayout()
+    expect(element.scrollLeft).toBe(20)
+    viewport.dispose()
+  })
+
+  it.each(['pointerdown', 'wheel', 'touchstart', 'keydown'])(
+    'does not treat toolbar %s as viewport scroll intent after reset',
+    async (type) => {
+      const { viewport, element, root } = setup()
+      await viewport.syncLayout()
+      root.dispatchEvent(Object.assign(new Event(type), { key: 'ArrowRight' }))
+      viewport.resetUserScroll()
+      root.dispatchEvent(Object.assign(new Event(type), { key: 'ArrowRight' }))
+
+      // Focus/resize can move scrollLeft without a reader scrolling the diagram.
+      element.scrollLeft = 80
+      viewport.onScroll()
+      expect(viewport.userScrolledViewport.value).toBe(false)
+      await viewport.syncLayout()
+      expect(element.scrollLeft).toBe(300)
+      viewport.dispose()
+    }
+  )
+
+  it('drops old wheel intent on reset while accepting fresh viewport scrolling', async () => {
+    const { viewport, element } = setup()
+    await viewport.syncLayout()
+    element.dispatchEvent(new Event('wheel'))
+    element.scrollLeft = 20
+    viewport.onScroll()
+    expect(viewport.userScrolledViewport.value).toBe(true)
+
+    viewport.resetUserScroll()
+    element.scrollLeft = 80
+    viewport.onScroll()
+    expect(viewport.userScrolledViewport.value).toBe(false)
+    await viewport.syncLayout()
+    expect(element.scrollLeft).toBe(300)
+
+    element.dispatchEvent(new Event('wheel'))
+    element.scrollLeft = 40
+    viewport.onScroll()
+    expect(viewport.userScrolledViewport.value).toBe(true)
+    viewport.dispose()
+  })
+
+  it('ignores a released old pointer after reset and accepts a new gesture', async () => {
+    const { viewport, element, windowEvents } = setup()
+    await viewport.syncLayout()
+    element.dispatchEvent(new Event('pointerdown'))
+    element.scrollLeft = 20
+    viewport.onScroll()
+    expect(viewport.userScrolledViewport.value).toBe(true)
+
+    viewport.resetUserScroll()
+    windowEvents.dispatchEvent(new Event('pointerup'))
+    element.scrollLeft = 80
+    viewport.onScroll()
+    expect(viewport.userScrolledViewport.value).toBe(false)
+    await viewport.syncLayout()
+    expect(element.scrollLeft).toBe(300)
+
+    element.dispatchEvent(new Event('pointerdown'))
+    element.scrollLeft = 40
+    viewport.onScroll()
+    expect(viewport.userScrolledViewport.value).toBe(true)
+    viewport.dispose()
+  })
+
   it('discards a pending zoom position before recentering', async () => {
     const { viewport, element } = setup()
     const zoomLayout = viewport.syncLayout({ centerRatio: 0.2 })
@@ -59,10 +149,10 @@ describe('Mermaid viewport lifecycle', () => {
   })
 
   it('keeps wheel scrolling through layout and gives reset ownership of centering', async () => {
-    const { viewport, element, root } = setup()
+    const { viewport, element } = setup()
     await viewport.syncLayout()
     expect(viewport.availableWidth.value).toBe(300)
-    root.dispatchEvent(new Event('wheel'))
+    element.dispatchEvent(new Event('wheel'))
     element.scrollLeft = 20
     viewport.onScroll()
     expect(viewport.userScrolledViewport.value).toBe(true)
@@ -77,12 +167,12 @@ describe('Mermaid viewport lifecycle', () => {
   })
 
   it('ignores late layout scroll events without giving them user ownership', async () => {
-    const { viewport, element, root } = setup()
+    const { viewport, element } = setup()
     await viewport.syncLayout()
     viewport.onScroll()
     element.scrollLeft = 40
     viewport.onScroll()
-    root.dispatchEvent(new Event('wheel'))
+    element.dispatchEvent(new Event('wheel'))
     viewport.onScroll()
     expect(viewport.userScrolledViewport.value).toBe(false)
     await viewport.syncLayout()
@@ -102,9 +192,9 @@ describe('Mermaid viewport lifecycle', () => {
   })
 
   it('preserves pointer scrolling when a resize arrives before its scroll event', async () => {
-    const { viewport, element, root, windowEvents, resize } = setup()
+    const { viewport, element, windowEvents, resize } = setup()
     await viewport.syncLayout()
-    root.dispatchEvent(new Event('pointerdown'))
+    element.dispatchEvent(new Event('pointerdown'))
     element.scrollLeft = 30
     resize()
     expect(viewport.userScrolledViewport.value).toBe(true)
@@ -115,9 +205,9 @@ describe('Mermaid viewport lifecycle', () => {
   })
 
   it('recognizes keyboard scrolling and keeps its center ratio on zoom', async () => {
-    const { viewport, element, root } = setup()
+    const { viewport, element } = setup()
     await viewport.syncLayout()
-    root.dispatchEvent(Object.assign(new Event('keydown'), { key: 'ArrowRight' }))
+    element.dispatchEvent(Object.assign(new Event('keydown'), { key: 'ArrowRight' }))
     element.scrollLeft = 120
     viewport.onScroll()
     const ratio = viewport.currentCenterRatio()

@@ -1,4 +1,4 @@
-import { nextTick, ref, type Ref } from 'vue'
+import { nextTick, ref, watch, type Ref } from 'vue'
 import { clamp } from '../../shared/core/math'
 import { CONTENT_LAYOUT_TOKENS } from '../lib/contentLayoutTokens'
 import {
@@ -52,6 +52,7 @@ export function useMermaidViewport(options: {
   })
 
   let resizeObserver: ResizeObserver | null = null
+  let stopWatchingViewport: (() => void) | null = null
   let programmaticScrollLeft: number | null = null
   let lastObservedScrollLeft: number | null = null
   let pendingCenterRatio: number | null = null
@@ -62,7 +63,7 @@ export function useMermaidViewport(options: {
    * Браузер сам двигает scrollLeft, когда меняется раскладка: при ресайзе окна,
    * повороте телефона, полностраничном скриншоте. Такой scroll event неотличим
    * от пользовательского по самому событию, поэтому владение вьюпортом отдаём
-   * только при недавнем вводе внутри диаграммы: колесо, касание, указатель
+   * только при недавнем вводе внутри прокручиваемого вьюпорта: колесо, касание, указатель
    * (в том числе на полосе прокрутки) или клавиша прокрутки.
    */
   let lastUserIntentAt = Number.NEGATIVE_INFINITY
@@ -77,7 +78,11 @@ export function useMermaidViewport(options: {
       void syncLayout()
     })
     if (options.root.value) resizeObserver.observe(options.root.value)
-    listenForUserIntent(options.root.value)
+    stopWatchingViewport?.()
+    stopWatchingViewport = watch(options.viewport, listenForUserIntent, {
+      immediate: true,
+      flush: 'post'
+    })
   }
 
   function dispose(): void {
@@ -85,6 +90,8 @@ export function useMermaidViewport(options: {
     layoutGeneration += 1
     resizeObserver?.disconnect()
     resizeObserver = null
+    stopWatchingViewport?.()
+    stopWatchingViewport = null
     listenForUserIntent(null)
     programmaticScrollLeft = null
     lastObservedScrollLeft = null
@@ -332,6 +339,13 @@ export function useMermaidViewport(options: {
   function resetUserScroll(): void {
     pendingCenterRatio = null
     userScrolledViewport.value = false
+    lastUserIntentAt = Number.NEGATIVE_INFINITY
+    if (pointerActive) {
+      // Reset завершает прежний жест, включая ещё не пришедший pointerup.
+      pointerActive = false
+      window.removeEventListener('pointerup', onPointerEnd)
+      window.removeEventListener('pointercancel', onPointerEnd)
+    }
     layoutGeneration += 1
   }
 

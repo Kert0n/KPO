@@ -49,7 +49,7 @@ Major-обновление принимается только когда все
 | `markdown-it` и `@types/markdown-it` на 14 | `dependabot.yml` | VitePress 1.6.4 отдаёт плагинам инстанс markdown-it 14; типы 15 с ним не совпадают                                                                           | VitePress перейдёт на markdown-it 15                                |
 | `@types/markdown-it` не 14.2.0             | `dependabot.yml` | 14.2.0 собран криво: `lib/*.d.mts` и `dist/index.cjs.d.ts` расходятся, typecheck падает                                                                      | выйдет версия новее 14.2.0                                          |
 | `markdown-it-mathjax3` на 4                | `dependabot.yml` | VitePress 1.6.4 требует `markdown-it-mathjax3 ^4`                                                                                                            | VitePress перейдёт на 5                                             |
-| TypeScript на 6                            | `dependabot.yml` | `typescript-eslint` 8.73.0 поддерживает TypeScript `<6.1`                                                                                                    | `typescript-eslint` разрешит TypeScript 7                           |
+| TypeScript на 6                            | `dependabot.yml` | `typescript-eslint` 8.74.0 поддерживает TypeScript `<6.1`                                                                                                    | `typescript-eslint` разрешит TypeScript 7                           |
 | `vitepress → vite 6.4.6`                   | `overrides`      | VitePress 1.6.4 просит `vite ^5.4.14` (последняя 5.x — 5.4.21), а vitest 5 требует `^6.4`; override держит одну поддерживаемую копию vite для сайта и тестов | выйдет стабильная VitePress 2 со своим vite 6+                      |
 | `markdown-it → mdurl 2.0.0`                | `overrides`      | Встроенные типы mdurl 2.1.0 расходятся с @types/mdurl 2: ESM и CommonJS MarkdownIt становятся несовместимыми, typecheck падает                               | выйдет mdurl новее 2.1.0; проверить совместимость типов полным gate |
 | `gray-matter → js-yaml → argparse 2.0.1`   | `overrides`      | GHSA-hp3w-g68c-fv3c в `sprintf-js` не исправлена ни в одной версии; js-yaml 3 использует argparse только в CLI, а argparse 2 не зависит от sprintf-js        | gray-matter перейдёт на js-yaml 4                                   |
@@ -133,3 +133,31 @@ VitePress 2. Такие ожидания записаны в `scripts/upstream-r
   next 2.0.0-alpha.21; TypeScript 7 не поддерживается typescript-eslint 8.73.0;
   исправления для типов markdown-it и mdurl ещё не вышли. Issue #103 остаётся открытым.
 - Стабильные Kotlin 2.4.21, Gradle 9.9.1 и actionlint 1.7.12 пока актуальны.
+
+## Проверка релизов 6 декабря 2026
+
+- Совместимые npm-обновления: Mermaid 12.4.1, Vue 3.5.47, оба Fontsource 5.3.1,
+  Playwright 1.65.2, Vitest и coverage-v8 5.1.2, ESLint 10.16.0,
+  typescript-eslint 8.74.0, vue-tsc 3.4.0, lint-staged 17.7.0,
+  Prettier 3.10.2 и остальные доступные обновления в разрешённых диапазонах.
+- Обновлены транзитивные DOMPurify до 3.5.1, cross-spawn до 7.1.2 и minimatch до 11.0.10:
+  закрыты GHSA-hrxw-jjj6-2g2j, GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh,
+  GHSA-w3gc-668g-rf8f и GHSA-3924-r96c-gp9w. Новые overrides не понадобились;
+  снятый в ноябре пин minimatch не возвращается.
+- Kotlin 2.5.0 отмечен `latestStable` в Kotlin Playground API; версия обновлена
+  и для Playground, и для локальной/CI-компиляции примеров.
+- Gradle обновлён до 9.9.3 с проверкой SHA-256 дистрибутива. SHA-256 существующего
+  wrapper JAR совпадает с опубликованным для 9.9.3, менять бинарный файл не требуется.
+- GitHub Actions: setup-node 7.2.0 и CodeQL Action 4.39.5, оба закреплены SHA.
+  Остальные Actions и actionlint 1.7.12 остаются актуальными.
+- Все семь оставшихся ограничений перепроверены: VitePress latest 1.6.4,
+  next 2.0.0-alpha.21; typescript-eslint 8.74.0 по-прежнему требует TypeScript <6.1.
+  Новых исправлений для типов markdown-it и mdurl нет. Issue #103 продолжает ждать VitePress 2.
+- При проверке нового Mermaid устранён ранее наблюдавшийся race reset: события панели управления
+  больше не захватывают ручное владение прокруткой, а reset сбрасывает старое намерение ввода и
+  отложенный pointerup. Подписка на ввод следует за асинхронным появлением вьюпорта. Добавлены семь регрессионных unit-кейсов; прежние проверки ручной
+  прокрутки сохранены. Assertions браузерных тестов и visual baseline не менялись.
+- UI-проверки Playground используют публичный снимок `tests/fixtures/kotlin-versions.json`,
+  чтобы задержки `api.kotlinlang.org/versions` не влияли на проверки геометрии и прокрутки.
+  При обновлении компилятора снимок обновляется из официального API; fixture проверяет,
+  что выбранная версия в нём присутствует. Доступность живого API проверяет Scheduled maintenance.

@@ -1,0 +1,18 @@
+[
+  { "version": "2.5.0", "latestStable": true, "redirectCompletion": true },
+  { "version": "2.4.21", "redirectCompletion": true },
+  { "version": "2.4.10", "redirectCompletion": true },
+  { "version": "2.4.0", "redirectCompletion": true, "hasComposeAssets": true },
+  { "version": "2.3.21", "redirectCompletion": true, "hasComposeAssets": true },
+  { "version": "2.2.21", "latestCompletion": true },
+  { "version": "2.1.21" },
+  { "version": "2.0.21" },
+  { "version": "1.9.25" },
+  { "version": "1.8.21" },
+  { "version": "1.7.21" },
+  { "version": "1.6.21" },
+  { "version": "1.5.31" },
+  { "version": "1.4.30" },
+  { "version": "1.3.72" },
+  { "version": "1.2.71" }
+]
