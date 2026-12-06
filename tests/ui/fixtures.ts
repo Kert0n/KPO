@@ -1,4 +1,17 @@
+import { readFileSync } from 'node:fs'
 import { expect, test as base } from '@playwright/test'
+import { KOTLIN_VERSION } from '../../.vitepress/shared/kotlinTooling'
+
+// UI tests exercise the real Playground module without relying on the remote API latency.
+// Refresh this public response from https://api.kotlinlang.org/versions on compiler upgrades.
+const kotlinVersionsBody = readFileSync(
+  new URL('../fixtures/kotlin-versions.json', import.meta.url),
+  'utf8'
+)
+const kotlinVersions = JSON.parse(kotlinVersionsBody) as { version: string }[]
+if (!kotlinVersions.some(({ version }) => version === KOTLIN_VERSION)) {
+  throw new Error(`Refresh the Kotlin API fixture: version ${KOTLIN_VERSION} is missing`)
+}
 
 // Анонс «Предложить правку» привязан к дате и перекрывает шапку; его проверяет отдельный тест.
 const componentStorageBaseline = {
@@ -10,6 +23,14 @@ const componentStorageBaseline = {
 
 export const test = base.extend({
   page: async ({ page }, use) => {
+    await page.route('https://api.kotlinlang.org/versions', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        headers: { 'access-control-allow-origin': '*' },
+        body: kotlinVersionsBody
+      })
+    )
     await page.addInitScript((baseline) => {
       for (const [key, value] of Object.entries(baseline)) {
         if (localStorage.getItem(key) === null) localStorage.setItem(key, value)
