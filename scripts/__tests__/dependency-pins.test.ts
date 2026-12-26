@@ -90,6 +90,38 @@ describe('dependency pins registry', () => {
 })
 
 describe('dependency pin checks', () => {
+  it.each([
+    ['^14.1.0', '^15.0.0', '^15.0.3', false],
+    ['^15.0.0', '^14.1.2', '^15.0.3', false],
+    ['^15.0.0', undefined, '^14.2.0', false],
+    ['^15.0.0', undefined, '^15.3.0', false],
+    ['^15.0.0', undefined, '^15.0.3', true]
+  ] as const)(
+    'checks the bundled Markdown runtime %s, types %s and MathJax peer %s',
+    async (runtime, types, peer, ready) => {
+      const source = registry({
+        vitepress: {
+          latest: '2.0.0',
+          versions: {
+            '2.0.0': {
+              devDependencies: { 'markdown-it': runtime },
+              dependencies: types ? { '@types/markdown-it': types } : {}
+            }
+          }
+        },
+        '@mdit/plugin-mathjax': {
+          latest: '2.1.1',
+          versions: { '2.1.1': { peerDependencies: { 'markdown-it': peer } } }
+        },
+        'markdown-it': {
+          latest: '15.2.1',
+          versions: { '14.4.0': {}, '15.2.1': {}, '15.3.0-beta.1': {} }
+        }
+      })
+      expect((await pin('markdown-it-14').check(source)).ready).toBe(ready)
+    }
+  )
+
   it('lifts the vite override once stable VitePress accepts vite 6.4', async () => {
     const vite = pin('vite-override')
     const held = registry({

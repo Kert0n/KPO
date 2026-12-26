@@ -16,6 +16,7 @@ import { fileURLToPath } from 'node:url'
 import semver from 'semver'
 
 type Manifest = {
+  devDependencies?: Record<string, string>
   dependencies?: Record<string, string>
   peerDependencies?: Record<string, string>
 }
@@ -55,13 +56,35 @@ export const PINS: readonly Pin[] = [
       { kind: 'dependabot', dependency: '@mdit/plugin-mathjax', rule: 'versions:>=1.2.0' },
       { kind: 'dependabot', dependency: '@types/markdown-it', rule: MAJOR }
     ],
-    liftWhen: 'стабильная VitePress перестанет требовать `@types/markdown-it` 14',
+    liftWhen: 'стабильная VitePress перейдёт на markdown-it 15, совместимый с адаптером MathJax',
     async check(registry) {
-      const vitepress = await latestManifest(registry, 'vitepress')
-      const range = vitepress.manifest.dependencies?.['@types/markdown-it'] ?? ''
+      const [vitepress, adapter, markdown] = await Promise.all([
+        latestManifest(registry, 'vitepress'),
+        latestManifest(registry, '@mdit/plugin-mathjax'),
+        registry.packument('markdown-it')
+      ])
+      // VitePress 1 включает markdown-it в сборку и объявляет его в devDependencies.
+      const { dependencies, peerDependencies, devDependencies } = vitepress.manifest
+      const runtime =
+        dependencies?.['markdown-it'] ??
+        peerDependencies?.['markdown-it'] ??
+        devDependencies?.['markdown-it']
+      const types = dependencies?.['@types/markdown-it']
+      const peer = adapter.manifest.peerDependencies?.['markdown-it']
+      const compatible = stableVersions(markdown).filter(
+        (version) =>
+          semver.major(version) === 15 &&
+          runtime &&
+          peer &&
+          semver.satisfies(version, runtime) &&
+          semver.satisfies(version, peer)
+      )
+      const candidate = semver.maxSatisfying(compatible, '*')
       return {
-        ready: Boolean(range) && !semver.satisfies('14.99.0', range),
-        evidence: `vitepress@${vitepress.version}: @types/markdown-it ${range || '(нет)'}`
+        ready:
+          Boolean(candidate && runtime && !semver.intersects(runtime, '14.x')) &&
+          (!types || (Boolean(semver.validRange(types)) && !semver.intersects(types, '14.x'))),
+        evidence: `vitepress@${vitepress.version}: markdown-it ${runtime || '(нет)'}, типы ${types || '(нет)'}; @mdit/plugin-mathjax@${adapter.version}: ${peer || '(нет)'}; общая версия 15.x: ${candidate ?? '(нет)'}`
       }
     }
   },
