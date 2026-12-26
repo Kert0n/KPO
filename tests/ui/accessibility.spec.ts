@@ -112,3 +112,19 @@ test('reduced motion disables KPO transitions without changing normal mode', asy
       .toMatch(/^(?:0s(?:, 0s)*)$/)
   }
 })
+
+test(
+  'math retains SVG, keyboard access and assistive MathML in server HTML',
+  { tag: '@ssr' },
+  async ({ page }) => {
+    const response = await page.goto('service-pages/visual-components')
+    expect(await response?.text()).toContain('<mjx-container tabindex="0"')
+    const block = page.locator('.tip mjx-container[display="true"]')
+    await expect(block.locator('svg').first()).toBeVisible()
+    await expect(block.locator('mjx-assistive-mml math mtable')).toHaveCount(1)
+    await expect(block.locator('[data-mml-node="merror"]')).toHaveCount(0)
+    await block.focus()
+    await expect(block).toBeFocused()
+    await expect(page.locator('.tip p mjx-container svg').first()).toBeVisible()
+  }
+)

@@ -44,15 +44,14 @@ Major-обновление принимается только когда все
 обычным обновлением. Каждый пин ниже держится до конкретного условия; ignore в Dependabot
 относятся к version updates и не скрывают security updates.
 
-| Что держим                                 | Где              | Почему                                                                                                                                                       | Когда снимать                                                       |
-| ------------------------------------------ | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------- |
-| `markdown-it` и `@types/markdown-it` на 14 | `dependabot.yml` | VitePress 1.6.4 отдаёт плагинам инстанс markdown-it 14; типы 15 с ним не совпадают                                                                           | VitePress перейдёт на markdown-it 15                                |
-| `@types/markdown-it` не 14.2.0             | `dependabot.yml` | 14.2.0 собран криво: `lib/*.d.mts` и `dist/index.cjs.d.ts` расходятся, typecheck падает                                                                      | выйдет версия новее 14.2.0                                          |
-| `markdown-it-mathjax3` на 4                | `dependabot.yml` | VitePress 1.6.4 требует `markdown-it-mathjax3 ^4`                                                                                                            | VitePress перейдёт на 5                                             |
-| TypeScript на 6                            | `dependabot.yml` | `typescript-eslint` 8.74.0 поддерживает TypeScript `<6.1`                                                                                                    | `typescript-eslint` разрешит TypeScript 7                           |
-| `vitepress → vite 6.4.6`                   | `overrides`      | VitePress 1.6.4 просит `vite ^5.4.14` (последняя 5.x — 5.4.21), а vitest 5 требует `^6.4`; override держит одну поддерживаемую копию vite для сайта и тестов | выйдет стабильная VitePress 2 со своим vite 6+                      |
-| `markdown-it → mdurl 2.0.0`                | `overrides`      | Встроенные типы mdurl 2.1.0 расходятся с @types/mdurl 2: ESM и CommonJS MarkdownIt становятся несовместимыми, typecheck падает                               | выйдет mdurl новее 2.1.0; проверить совместимость типов полным gate |
-| `gray-matter → js-yaml → argparse 2.0.1`   | `overrides`      | GHSA-hp3w-g68c-fv3c в `sprintf-js` не исправлена ни в одной версии; js-yaml 3 использует argparse только в CLI, а argparse 2 не зависит от sprintf-js        | gray-matter перейдёт на js-yaml 4                                   |
+| Что держим                                                | Где              | Почему                                                                                                                                                       | Когда снимать                                                       |
+| --------------------------------------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------- |
+| `markdown-it` и типы на 14, `@mdit/plugin-mathjax` на 1.1 | `dependabot.yml` | VitePress 1.6.4 использует markdown-it 14, а @mdit/plugin-mathjax с 1.2 требует markdown-it 15                                                               | VitePress перейдёт на markdown-it 15                                |
+| `@types/markdown-it` не 14.2.0                            | `dependabot.yml` | 14.2.0 собран криво: `lib/*.d.mts` и `dist/index.cjs.d.ts` расходятся, typecheck падает                                                                      | выйдет версия новее 14.2.0                                          |
+| TypeScript на 6                                           | `dependabot.yml` | `typescript-eslint` 8.77.0 поддерживает TypeScript `<6.1`                                                                                                    | `typescript-eslint` разрешит TypeScript 7                           |
+| `vitepress → vite 6.4.6`                                  | `overrides`      | VitePress 1.6.4 просит `vite ^5.4.14` (последняя 5.x — 5.4.21), а vitest 5 требует `^6.4`; override держит одну поддерживаемую копию vite для сайта и тестов | выйдет стабильная VitePress 2 со своим vite 6+                      |
+| `markdown-it → mdurl 2.0.0`                               | `overrides`      | Встроенные типы mdurl 2.1.0 расходятся с @types/mdurl 2: ESM и CommonJS MarkdownIt становятся несовместимыми, typecheck падает                               | выйдет mdurl новее 2.1.0; проверить совместимость типов полным gate |
+| `gray-matter → js-yaml → argparse 2.0.1`                  | `overrides`      | GHSA-hp3w-g68c-fv3c в `sprintf-js` не исправлена ни в одной версии; js-yaml 3 использует argparse только в CLI, а argparse 2 не зависит от sprintf-js        | gray-matter перейдёт на js-yaml 4                                   |
 
 Помнить про пины не нужно: за ними следит автоматика.
 
@@ -161,3 +160,20 @@ VitePress 2. Такие ожидания записаны в `scripts/upstream-r
   чтобы задержки `api.kotlinlang.org/versions` не влияли на проверки геометрии и прокрутки.
   При обновлении компилятора снимок обновляется из официального API; fixture проверяет,
   что выбранная версия в нём присутствует. Доступность живого API проверяет Scheduled maintenance.
+
+## Проверка релизов 26 декабря 2026
+
+- Обновлены обе гарнитуры Fontsource до 6.0.0, Vue до 3.5.48, Shiki до 4.8.2,
+  markdown-it до 14.4.0, Playwright до 1.66.1, ESLint до 10.17.0 и сопутствующие инструменты.
+- Встроенный режим `math: true` в VitePress 1.6.4 требует `markdown-it-mathjax3` 4.x.
+  Его зависимость juice 8 приводит к уязвимым domutils и css-what. Принудительная подмена
+  этих библиотек ломает обход DOM в Cheerio. Вместо неё подключён `@mdit/plugin-mathjax`
+  1.1.2 с MathJax 4 напрямую в Markdown. Старый плагин и juice удалены.
+  При обновлении markdown-it вместе с типами проверить новую ветку адаптера,
+  наличие SVG и вспомогательного MathML в серверном HTML и фокус с клавиатуры.
+- Gradle 9.9.4 проверен по SHA-256 дистрибутива и wrapper JAR.
+  CodeQL Action обновлён до 4.39.7, upload-pages-artifact до 5.0.1.
+  Kotlin Playground по-прежнему отмечает 2.5.0 как последнюю стабильную версию.
+- Mermaid 13.0.0 при текущих настройках не создаёт `foreignObject`, `.nodeLabel` и
+  `.labelBkg`. Переход требует отдельной миграции подписей и проверки геометрии диаграмм.
+  Остаёмся на 12.4.1. Для #103 пока нет ни беты, ни стабильного релиза VitePress 2.

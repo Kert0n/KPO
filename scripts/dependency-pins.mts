@@ -49,9 +49,10 @@ const MAJOR = 'semver-major'
 export const PINS: readonly Pin[] = [
   {
     id: 'markdown-it-14',
-    title: '`markdown-it` и `@types/markdown-it` на 14',
+    title: '`markdown-it` и типы на 14, `@mdit/plugin-mathjax` на 1.1',
     locations: [
       { kind: 'dependabot', dependency: 'markdown-it', rule: MAJOR },
+      { kind: 'dependabot', dependency: '@mdit/plugin-mathjax', rule: 'versions:>=1.2.0' },
       { kind: 'dependabot', dependency: '@types/markdown-it', rule: MAJOR }
     ],
     liftWhen: 'стабильная VitePress перестанет требовать `@types/markdown-it` 14',
@@ -75,21 +76,6 @@ export const PINS: readonly Pin[] = [
       return {
         ready: newer.length > 0,
         evidence: newer.length > 0 ? `вышли ${newer.join(', ')}` : 'новее 14.2.0 ничего нет'
-      }
-    }
-  },
-  {
-    id: 'markdown-it-mathjax3-4',
-    title: '`markdown-it-mathjax3` на 4',
-    locations: [{ kind: 'dependabot', dependency: 'markdown-it-mathjax3', rule: MAJOR }],
-    liftWhen: 'стабильная VitePress разрешит последний мажор `markdown-it-mathjax3`',
-    async check(registry) {
-      const vitepress = await latestManifest(registry, 'vitepress')
-      const mathjax = (await registry.packument('markdown-it-mathjax3'))['dist-tags'].latest
-      const range = vitepress.manifest.peerDependencies?.['markdown-it-mathjax3'] ?? ''
-      return {
-        ready: Boolean(range) && semver.satisfies(mathjax, range),
-        evidence: `vitepress@${vitepress.version} ждёт ${range || '(нет)'}, последняя ${mathjax}`
       }
     }
   },

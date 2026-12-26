@@ -9,9 +9,9 @@ updates:
         patterns: ['*']
         update-types: [minor, patch]
     ignore:
-      # VitePress 1.6.4 declares markdown-it-mathjax3 ^4 as its peer contract.
-      - dependency-name: markdown-it-mathjax3
-        update-types: ['version-update:semver-major']
+      # Начиная с 1.2 адаптер MathJax требует markdown-it 15. Обновляем вместе.
+      - dependency-name: '@mdit/plugin-mathjax'
+        versions: ['>=1.2.0']
       # Наши плагины в .vitepress/markdown получают инстанс markdown-it от
       # VitePress, а он держит @types/markdown-it ^14.1.2 прямой зависимостью.
       # markdown-it 15 везёт собственные типы: MarkdownIt перестаёт быть типом,
@@ -31,7 +31,7 @@ updates:
       # ignore (так было в #87). Тогда в ветке PR вернуть 14.1.2 руками.
       - dependency-name: '@types/markdown-it'
         versions: ['14.2.0']
-      # typescript-eslint 8.74.0 supports TypeScript versions below 6.1.
+      # typescript-eslint 8.77.0 supports TypeScript versions below 6.1.
       - dependency-name: typescript
         update-types: ['version-update:semver-major']
   - package-ecosystem: gradle
