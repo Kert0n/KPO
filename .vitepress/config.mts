@@ -6,7 +6,7 @@ import { assertAskAiContextParity } from './lib/askAiContext'
 import { getNav, getRewrites, getSidebar } from './lib/content'
 import { paletteCss } from './lib/paletteCss'
 import { kpoDark, kpoLight } from './lib/shikiThemes'
-import { applyMarkdownExtensions } from './markdown'
+import { applyMarkdownExtensions, mathStyles } from './markdown'
 import { contentPagesFor, findContentPageByOutputPath } from './shared/content/contentCatalog'
 import { SITE, siteUrl } from './shared/site'
 
@@ -91,6 +91,7 @@ export default defineConfig({
     // Палитра кода (--kpo-code-*) генерируется из того же источника,
     // что и Shiki-темы: см. .vitepress/lib/palette.ts
     ['style', {}, paletteCss()],
+    ['style', {}, mathStyles],
     // Выбранный язык применяется до отрисовки, чтобы секции ::: only /
     // <LangOnly> не мигали (приём тёмной темы VitePress)
     [
@@ -102,10 +103,16 @@ export default defineConfig({
 
   markdown: {
     lineNumbers: true,
-    math: true,
     theme: { light: kpoLight, dark: kpoDark },
     config(md) {
       applyMarkdownExtensions(md)
+    }
+  },
+
+  // Без встроенной опции math VitePress не регистрирует элементы MathJax для SSR.
+  vue: {
+    template: {
+      compilerOptions: { isCustomElement: (tag) => tag.startsWith('mjx-') }
     }
   },
 

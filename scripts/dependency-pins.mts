@@ -16,6 +16,7 @@ import { fileURLToPath } from 'node:url'
 import semver from 'semver'
 
 type Manifest = {
+  devDependencies?: Record<string, string>
   dependencies?: Record<string, string>
   peerDependencies?: Record<string, string>
 }
@@ -49,18 +50,41 @@ const MAJOR = 'semver-major'
 export const PINS: readonly Pin[] = [
   {
     id: 'markdown-it-14',
-    title: '`markdown-it` и `@types/markdown-it` на 14',
+    title: '`markdown-it` и типы на 14, `@mdit/plugin-mathjax` на 1.1',
     locations: [
       { kind: 'dependabot', dependency: 'markdown-it', rule: MAJOR },
+      { kind: 'dependabot', dependency: '@mdit/plugin-mathjax', rule: 'versions:>=1.2.0' },
       { kind: 'dependabot', dependency: '@types/markdown-it', rule: MAJOR }
     ],
-    liftWhen: 'стабильная VitePress перестанет требовать `@types/markdown-it` 14',
+    liftWhen: 'стабильная VitePress перейдёт на markdown-it 15, совместимый с адаптером MathJax',
     async check(registry) {
-      const vitepress = await latestManifest(registry, 'vitepress')
-      const range = vitepress.manifest.dependencies?.['@types/markdown-it'] ?? ''
+      const [vitepress, adapter, markdown] = await Promise.all([
+        latestManifest(registry, 'vitepress'),
+        latestManifest(registry, '@mdit/plugin-mathjax'),
+        registry.packument('markdown-it')
+      ])
+      // VitePress 1 включает markdown-it в сборку и объявляет его в devDependencies.
+      const { dependencies, peerDependencies, devDependencies } = vitepress.manifest
+      const runtime =
+        dependencies?.['markdown-it'] ??
+        peerDependencies?.['markdown-it'] ??
+        devDependencies?.['markdown-it']
+      const types = dependencies?.['@types/markdown-it']
+      const peer = adapter.manifest.peerDependencies?.['markdown-it']
+      const compatible = stableVersions(markdown).filter(
+        (version) =>
+          semver.major(version) === 15 &&
+          runtime &&
+          peer &&
+          semver.satisfies(version, runtime) &&
+          semver.satisfies(version, peer)
+      )
+      const candidate = semver.maxSatisfying(compatible, '*')
       return {
-        ready: Boolean(range) && !semver.satisfies('14.99.0', range),
-        evidence: `vitepress@${vitepress.version}: @types/markdown-it ${range || '(нет)'}`
+        ready:
+          Boolean(candidate && runtime && !semver.intersects(runtime, '14.x')) &&
+          (!types || (Boolean(semver.validRange(types)) && !semver.intersects(types, '14.x'))),
+        evidence: `vitepress@${vitepress.version}: markdown-it ${runtime || '(нет)'}, типы ${types || '(нет)'}; @mdit/plugin-mathjax@${adapter.version}: ${peer || '(нет)'}; общая версия 15.x: ${candidate ?? '(нет)'}`
       }
     }
   },
@@ -75,21 +99,6 @@ export const PINS: readonly Pin[] = [
       return {
         ready: newer.length > 0,
         evidence: newer.length > 0 ? `вышли ${newer.join(', ')}` : 'новее 14.2.0 ничего нет'
-      }
-    }
-  },
-  {
-    id: 'markdown-it-mathjax3-4',
-    title: '`markdown-it-mathjax3` на 4',
-    locations: [{ kind: 'dependabot', dependency: 'markdown-it-mathjax3', rule: MAJOR }],
-    liftWhen: 'стабильная VitePress разрешит последний мажор `markdown-it-mathjax3`',
-    async check(registry) {
-      const vitepress = await latestManifest(registry, 'vitepress')
-      const mathjax = (await registry.packument('markdown-it-mathjax3'))['dist-tags'].latest
-      const range = vitepress.manifest.peerDependencies?.['markdown-it-mathjax3'] ?? ''
-      return {
-        ready: Boolean(range) && semver.satisfies(mathjax, range),
-        evidence: `vitepress@${vitepress.version} ждёт ${range || '(нет)'}, последняя ${mathjax}`
       }
     }
   },

@@ -132,3 +132,14 @@ func answer() int {
 ```
 
 ::::
+
+::: tip Math fixture
+Inline $x^2$ and display math:
+
+$$
+\begin{aligned}
+a &= b + c \\
+d &= 2
+\end{aligned}
+$$
+:::

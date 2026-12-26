@@ -5,7 +5,6 @@ import { applyMarkdownExtensions } from '..'
 describe('math rendering', () => {
   it('renders display math inside VitePress custom containers', async () => {
     const md = await createMarkdownRenderer(process.cwd(), {
-      math: true,
       config(md) {
         applyMarkdownExtensions(md)
       }
